@@ -12,3 +12,7 @@ system: 1 file(s), 1 line(s)
 
 web: 1 file(s), 1 line(s)
   - web.log: 1 line(s)
+
+Security alerts
+  ALERT: 192.168.1.20 had 2 failed logins (possible brute force)
+  10.0.0.8: 1 failed login(s)

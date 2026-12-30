@@ -1,8 +1,10 @@
 import os
 import shutil
+from collections import Counter
 
 SOURCE = "sample_logs"
 DEST = "sorted_logs"
+THRESHOLD = 2  # kept low so the small sample data triggers an alert
 
 
 def category(name):
@@ -13,6 +15,18 @@ def category(name):
     if name.startswith("system"):
         return "system"
     return "other"
+
+
+def find_failed_logins(folder):
+    failed = Counter()
+    if not os.path.isdir(folder):
+        return failed
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name)) as f:
+            for line in f:
+                if "Failed login" in line:
+                    failed[line.split()[-1]] += 1
+    return failed
 
 
 summary = {}
@@ -30,6 +44,8 @@ for name in sorted(os.listdir(SOURCE)):
     print(f"Moved {name} -> {target}")
     summary.setdefault(folder, []).append((name, lines))
 
+failed = find_failed_logins(os.path.join(DEST, "auth"))
+
 with open("summary.txt", "w") as report:
     report.write("Log organiser summary\n")
     for folder, files in sorted(summary.items()):
@@ -37,5 +53,13 @@ with open("summary.txt", "w") as report:
         report.write(f"\n{folder}: {len(files)} file(s), {total} line(s)\n")
         for name, n in files:
             report.write(f"  - {name}: {n} line(s)\n")
+    report.write("\nSecurity alerts\n")
+    if not failed:
+        report.write("  No failed logins found.\n")
+    for ip, count in failed.items():
+        if count >= THRESHOLD:
+            report.write(f"  ALERT: {ip} had {count} failed logins (possible brute force)\n")
+        else:
+            report.write(f"  {ip}: {count} failed login(s)\n")
 
 print("Report saved to summary.txt")
