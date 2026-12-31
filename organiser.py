@@ -2,18 +2,21 @@ import argparse
 import os
 import shutil
 import sys
-from collections import Counter
+from collections import defaultdict
+from datetime import datetime, timedelta
 
 parser = argparse.ArgumentParser(
     description="Sort log files into folders and flag possible brute-force logins."
 )
 parser.add_argument("--source", default="sample_logs", help="folder containing the log files")
-parser.add_argument("--threshold", type=int, default=2, help="failed logins that trigger an alert")
+parser.add_argument("--threshold", type=int, default=3, help="failed logins that trigger an alert")
+parser.add_argument("--window", type=int, default=5, help="time window in minutes")
 args = parser.parse_args()
 
 SOURCE = args.source
 DEST = "sorted_logs"
 THRESHOLD = args.threshold
+WINDOW = timedelta(minutes=args.window)
 
 if not os.path.isdir(SOURCE):
     print(f"Folder not found: {SOURCE}")
@@ -30,16 +33,31 @@ def category(name):
     return "other"
 
 
+def parse_time(line):
+    try:
+        return datetime.strptime(" ".join(line.split()[:2]), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+
+
 def find_failed_logins(folder):
-    failed = Counter()
+    failed = defaultdict(list)
     if not os.path.isdir(folder):
         return failed
     for name in sorted(os.listdir(folder)):
         with open(os.path.join(folder, name)) as f:
             for line in f:
                 if "Failed login" in line:
-                    failed[line.split()[-1]] += 1
+                    failed[line.split()[-1]].append(parse_time(line))
     return failed
+
+
+def has_burst(times, threshold, window):
+    times = sorted(t for t in times if t is not None)
+    for i in range(len(times) - threshold + 1):
+        if times[i + threshold - 1] - times[i] <= window:
+            return True
+    return False
 
 
 summary = {}
@@ -69,10 +87,16 @@ with open("summary.txt", "w") as report:
     report.write("\nSecurity alerts\n")
     if not failed:
         report.write("  No failed logins found.\n")
-    for ip, count in failed.items():
-        if count >= THRESHOLD:
-            report.write(f"  ALERT: {ip} had {count} failed logins (possible brute force)\n")
+    for ip, times in sorted(failed.items()):
+        count = len(times)
+        if has_burst(times, THRESHOLD, WINDOW):
+            report.write(
+                f"  ALERT: {ip} had {THRESHOLD}+ failed logins within "
+                f"{args.window} min ({count} total, possible brute force)\n"
+            )
         else:
-            report.write(f"  {ip}: {count} failed login(s)\n")
+            report.write(
+                f"  {ip}: {count} failed login(s), none clustered within {args.window} min\n"
+            )
 
 print("Report saved to summary.txt")
