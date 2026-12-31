@@ -12,6 +12,16 @@ cat summary.txt
 
 `make_samples.sh` creates a folder of made-up sample logs. The script moves each file into `sorted_logs/` and saves the report.
 
+## Options
+
+```
+python3 organiser.py --source my_logs --threshold 5
+```
+
+- `--source`: the folder that contains the log files (default: `sample_logs`)
+- `--threshold`: how many failed logins from one IP trigger an alert (default: 2)
+- `--help`: shows all options
+
 ## Example output
 
 ```
