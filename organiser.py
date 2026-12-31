@@ -1,10 +1,23 @@
+import argparse
 import os
 import shutil
+import sys
 from collections import Counter
 
-SOURCE = "sample_logs"
+parser = argparse.ArgumentParser(
+    description="Sort log files into folders and flag possible brute-force logins."
+)
+parser.add_argument("--source", default="sample_logs", help="folder containing the log files")
+parser.add_argument("--threshold", type=int, default=2, help="failed logins that trigger an alert")
+args = parser.parse_args()
+
+SOURCE = args.source
 DEST = "sorted_logs"
-THRESHOLD = 2  # kept low so the small sample data triggers an alert
+THRESHOLD = args.threshold
+
+if not os.path.isdir(SOURCE):
+    print(f"Folder not found: {SOURCE}")
+    sys.exit(1)
 
 
 def category(name):
